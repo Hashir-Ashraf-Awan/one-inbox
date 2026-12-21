@@ -1,0 +1,22 @@
+services:
+  - type: web
+    name: etihad-one-inbox
+    runtime: docker
+    plan: free
+    region: oregon
+    healthCheckPath: /api/health
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: etihad-one-inbox-db
+          property: connectionString
+      - key: DEMO_MODE
+        value: "true"
+      - key: COOKIE_SECURE
+        value: "true"
+databases:
+  - name: etihad-one-inbox-db
+    plan: free
+    region: oregon
+    postgresMajorVersion: "18"
+    ipAllowList: []
