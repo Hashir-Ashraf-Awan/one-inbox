@@ -22,7 +22,7 @@ services:
       STAFF_PASSWORD: ${STAFF_PASSWORD:-demo-inbox-2026}
       COOKIE_SECURE: ${COOKIE_SECURE:-false}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
-      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.8-flash}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.1-flash-lite}
     ports:
       - "127.0.0.1:${WEB_PORT:-3000}:3000"
     depends_on:

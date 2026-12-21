@@ -30,7 +30,7 @@ The NestJS API initializes the PostgreSQL tables at startup and seeds plot, owne
 
 ## Live AI
 
-Set `GEMINI_API_KEY` in `.env` or in the host's secret settings, then restart. The app uses Gemini for record extraction with function calling and structured JSON, receipt OCR, and voice transcription. Set `GEMINI_MODEL` to override the default `gemini-3.8-flash`. Demo mode without a key uses local English and Roman Urdu parsing and prepared transcriptions for the two bundled synthetic media files. [Gemini function calling](https://aistudio.google.com/docs/function-calling) · [Structured output](https://aistudio.google.com/docs/structured-output) · [Image inputs](https://aistudio.google.com/docs/image-understanding) · [Audio transcription](https://aistudio.google.com/docs/audio)
+Set `GEMINI_API_KEY` in `.env` or in the host's secret settings, then restart. The app uses Gemini for record extraction with function calling and structured JSON, receipt OCR, and voice transcription. Set `GEMINI_MODEL` to override the default `gemini-3.1-flash-lite`. Demo mode without a key uses local English and Roman Urdu parsing and prepared transcriptions for the two bundled synthetic media files. [Gemini function calling](https://aistudio.google.com/docs/function-calling) · [Structured output](https://aistudio.google.com/docs/structured-output) · [Image inputs](https://aistudio.google.com/docs/image-understanding) · [Audio transcription](https://aistudio.google.com/docs/audio)
 
 ## MCP
 

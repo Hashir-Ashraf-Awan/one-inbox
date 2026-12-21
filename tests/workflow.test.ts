@@ -110,6 +110,38 @@ test("Gemini receives inline receipt and voice content with the declared MIME ty
   assert.deepEqual(types, ["image/png", "audio/m4a"]);
 });
 
+test("Gemini retries a transient failure and recovers an invalid draft with a schema-only request", async (context) => {
+  useTestKey(context, "gemini-test-key");
+  const db = new TestDatabase();
+  context.after(() => db.onApplicationShutdown());
+  const lookups = new TestLookups(db);
+  const agent = new Agent(lookups);
+  let round = 0;
+  context.mock.method(globalThis, "fetch", async (_url: string, options: RequestInit) => {
+    const input = JSON.parse(String(options.body));
+    switch (++round) {
+      case 1: return new Response(null, { status: 503 });
+      case 2: return Response.json({ candidates: [{ content: { role: "model", parts: [
+        { functionCall: { name: "lookup_plot", args: { plot: "A-133" } } },
+      ] } }] });
+      case 3: return Response.json({ candidates: [{ content: { role: "model", parts: [{ text: "{}" }] } }] });
+      default: {
+        assert.equal(input.tools, undefined);
+        const evidence = JSON.parse(input.contents[0].parts[0].text);
+        assert.equal(evidence.lookupResults[0].result.plot, "A-133");
+        return Response.json({ candidates: [{ content: { role: "model", parts: [{ text: JSON.stringify({
+          records: [{ department: "service", title: "Street light repair", fields: { ...emptyFields(), plot: "A-133", details: "Street light out" } }],
+          questions: [],
+        }) }] } }] });
+      }
+    }
+  });
+  const draft = await agent.process("Street light out at plot A-133.", "WhatsApp");
+  assert.equal(draft.status, "review");
+  assert.equal(round, 4);
+  assert.deepEqual(lookups.calls, ["lookup_plot", "lookup_plot"]);
+});
+
 test("a mixed draft is withheld until an authorized reviewer resolves its required fields", async (context) => {
   useTestKey(context);
   const previous = process.env.DEMO_MODE;
