@@ -1,7 +1,7 @@
 import "reflect-metadata";
 import {
-  BadRequestException, Body, Controller, Delete, Get, Headers, HttpCode, Inject, Module, Param,
-  Patch, Post, Res, UploadedFile, UseInterceptors,
+  BadRequestException, Body, Controller, Delete, Get, Headers, HttpCode, Inject, Injectable, Module, Param,
+  Patch, Post, Res, UploadedFile, UseGuards, UseInterceptors, type CanActivate, type ExecutionContext,
 } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
 import { FileInterceptor } from "@nestjs/platform-express";
@@ -24,7 +24,7 @@ const approval = z.object({
 }).strict();
 const idSchema = z.string().uuid();
 
-function checked<T>(schema: z.ZodType<T, z.ZodTypeDef, unknown>, input: unknown): T {
+function checked<T>(schema: z.ZodType<T>, input: unknown): T {
   const parsed = schema.safeParse(input);
   if (!parsed.success) {
     const issue = parsed.error.issues[0];
@@ -35,6 +35,17 @@ function checked<T>(schema: z.ZodType<T, z.ZodTypeDef, unknown>, input: unknown)
 }
 
 type CookieResponse = { setHeader(name: string, value: string): void };
+
+@Injectable()
+class IntakeGuard implements CanActivate {
+  constructor(@Inject(Sessions) private readonly sessions: Sessions) {}
+
+  canActivate(context: ExecutionContext) {
+    const { headers } = context.switchToHttp().getRequest<{ headers: { cookie?: string } }>();
+    this.sessions.require(headers.cookie);
+    return true;
+  }
+}
 
 @Controller()
 class InboxController {
@@ -49,7 +60,7 @@ class InboxController {
 
   @Get("session")
   info(@Headers("cookie") cookie?: string) {
-    return { staff: this.sessions.find(cookie), demo: this.sessions.demo, provider: this.agent.hasProvider };
+    return { staff: this.sessions.find(cookie), demo: this.sessions.demo, openDemo: this.sessions.openDemo, provider: this.agent.hasProvider };
   }
 
   @Post("session")
@@ -57,7 +68,7 @@ class InboxController {
   login(@Body() body: unknown, @Res({ passthrough: true }) response: CookieResponse) {
     const session = this.sessions.signIn(checked(loginSchema, body));
     response.setHeader("Set-Cookie", session.cookie);
-    return { staff: session.staff, demo: this.sessions.demo, provider: this.agent.hasProvider };
+    return { staff: session.staff, demo: this.sessions.demo, openDemo: this.sessions.openDemo, provider: this.agent.hasProvider };
   }
 
   @Delete("session")
@@ -73,9 +84,9 @@ class InboxController {
   }
 
   @Post("inbox")
+  @UseGuards(IntakeGuard)
   @UseInterceptors(FileInterceptor("attachment", { limits: { fileSize: maxAttachment, files: 1, fields: 3, fieldSize: 35_000, parts: 5 } }))
-  stage(@Headers("cookie") cookie: string | undefined, @Body() body: unknown, @UploadedFile() file?: Express.Multer.File) {
-    this.sessions.require(cookie);
+  stage(@Body() body: unknown, @UploadedFile() file?: Express.Multer.File) {
     return this.inbox.ingest(checked(intake, body), file);
   }
 
@@ -101,7 +112,7 @@ class InboxController {
   }
 }
 
-@Module({ controllers: [InboxController], providers: [Database, Lookups, Agent, Inbox, Sessions] })
+@Module({ controllers: [InboxController], providers: [Database, Lookups, Agent, Inbox, Sessions, IntakeGuard] })
 class AppModule {}
 
 async function main() {

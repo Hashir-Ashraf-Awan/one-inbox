@@ -2,6 +2,8 @@
 
 A review workspace for Etihad Town. Staff can paste WhatsApp messages, bank SMS or emails, or upload a voice note or receipt. One message can produce multiple department records. Reviewers see the source, extracted fields, register lookups and follow-up questions before confirming.
 
+[Watch the demo walkthrough](demo/one-inbox.mp4)
+
 ## Run locally
 
 ```sh
@@ -17,14 +19,14 @@ npm ci
 npm run dev
 ```
 
-The NestJS API initializes the PostgreSQL tables at startup and seeds plot, owner, dealer and dues registers in demo mode. The browser calls it through Next.js on the same origin. The included `render.yaml` provisions the Docker web service and PostgreSQL on Render.
+The NestJS API initializes the PostgreSQL tables at startup and seeds plot, owner, dealer and dues registers in demo mode. The browser calls it through Next.js on the same origin. The included `render.yaml` provisions the Docker web service and PostgreSQL on Render with a generated reviewer password.
 
 ## Intake and approval
 
 - The NestJS agent calls read-only plot, owner, dealer and dues tools. It checks draft fields against PostgreSQL and validates the output with Zod. The agent receives inbound content as untrusted evidence. Its lookup inputs are restricted to identifiers present in the message, and it has no write or approval tool.
 - Missing or conflicting information blocks approval. Reviewers can copy the follow-up question, paste the sender's reply to run intake again, or correct fields and recheck the draft. Follow-ups use the staff member's existing channel.
-- Drafts stay in server memory for up to 24 hours. On approval, one PostgreSQL transaction stores the source text, reviewer, time and every department record. Approval retries return the existing result. Uploaded bytes remain in transit and in the reviewer's browser preview. PostgreSQL keeps the extracted source text and attachment name.
-- Use demo mode only with sample messages. For a staff deployment, set `DEMO_MODE=false`, configure `STAFF_EMAIL` and `STAFF_PASSWORD`, and set `COOKIE_SECURE=true` when serving HTTPS. Non-demo reference registers can be loaded into the tables in `api/schema.sql`.
+- Drafts stay in server memory until restart or for up to 24 hours. On approval, one PostgreSQL transaction stores the source text, reviewer, time and every department record. Approval retries return the existing result. Uploaded bytes remain in transit and in the reviewer's browser preview. PostgreSQL keeps the extracted source text and attachment name.
+- Use demo mode only with sample messages. For a protected demo, set `PUBLIC_DEMO=false` and configure staff credentials. For a staff deployment, set `DEMO_MODE=false`, configure `STAFF_EMAIL` and `STAFF_PASSWORD`, and set `COOKIE_SECURE=true` when serving HTTPS. Non-demo reference registers can be loaded into the tables in `api/schema.sql`.
 
 ## Live AI
 

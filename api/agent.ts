@@ -1,6 +1,5 @@
 import { BadGatewayException, BadRequestException, Inject, Injectable, ServiceUnavailableException } from "@nestjs/common";
 import { readFile } from "node:fs/promises";
-import { z, type ZodTypeAny } from "zod";
 import {
   emptyFields, fieldSpecs, layouts, normalizePlot, recordSchema, recordTitles, suggestionSchema,
   type Channel, type Field, type RecordInput, type ReviewRecord, type Suggestion,
@@ -184,7 +183,7 @@ export class Agent {
     const tool = lookupTools[name];
     let input: Record<string, string>;
     try {
-      input = (tool.schema as ZodTypeAny).parse(JSON.parse(call.arguments ?? ""));
+      input = tool.schema.parse(JSON.parse(call.arguments ?? ""));
     } catch {
       return { error: "Invalid tool arguments." };
     }

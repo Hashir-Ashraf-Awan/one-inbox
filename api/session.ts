@@ -15,12 +15,13 @@ type Staff = { name: string; email: string };
 @Injectable()
 export class Sessions {
   readonly demo = process.env.DEMO_MODE === "true";
+  readonly openDemo = this.demo && process.env.PUBLIC_DEMO !== "false";
   readonly #sessions = new Map<string, { staff: Staff; expires: number }>();
   #failureWindow = { start: 0, count: 0 };
 
   checkConfig() {
-    if (!this.demo && (!process.env.STAFF_EMAIL || (process.env.STAFF_PASSWORD?.length ?? 0) < 12)) {
-      throw new Error("Set STAFF_EMAIL and a STAFF_PASSWORD with at least 12 characters outside demo mode.");
+    if (!this.openDemo && (!process.env.STAFF_EMAIL || (process.env.STAFF_PASSWORD?.length ?? 0) < 12)) {
+      throw new Error("Set STAFF_EMAIL and a STAFF_PASSWORD with at least 12 characters for the protected workspace.");
     }
   }
 
@@ -31,7 +32,7 @@ export class Sessions {
     const email = process.env.STAFF_EMAIL ?? "staff@oneinbox.local";
     const password = process.env.STAFF_PASSWORD ?? "demo-inbox-2026";
     const demoLogin = "demo" in input;
-    if (demoLogin && !this.demo) throw new UnauthorizedException("Demo access is disabled.");
+    if (demoLogin && !this.openDemo) throw new UnauthorizedException("Automatic demo access is disabled.");
     if (!demoLogin) {
       const now = Date.now();
       if (now - this.#failureWindow.start > 60_000) this.#failureWindow = { start: now, count: 0 };

@@ -11,7 +11,7 @@ import { Review } from "./review";
 import { ChannelMark, DepartmentBadge, EmptyState, Logo, StatusBadge, departmentIcons, shortDepartment } from "./ui";
 
 type Filter = "all" | InboxItem["status"] | Department;
-type Session = { staff: { name: string; email: string } | null; demo: boolean; provider: boolean };
+type Session = { staff: { name: string; email: string } | null; demo: boolean; openDemo: boolean; provider: boolean };
 const tabs = [
   { id: "all", label: "All messages", icon: Inbox },
   { id: "review", label: "Needs review", icon: ClipboardCheck },
@@ -85,7 +85,7 @@ function Login({ session, connect, startError }: { session: Session | null; conn
         <label>Password<input type="password" name="password" autoComplete="current-password" required /></label>
         {(error || startError) && <div className="form-error" role="alert">{error || startError}</div>}
         <button className="button primary" disabled={busy}>Sign in <ArrowRight size={16} /></button>
-        {session?.demo && <button type="button" className="button secondary" disabled={busy} onClick={() => void login({ demo: true })}>Open demo workspace</button>}
+        {session?.openDemo && <button type="button" className="button secondary" disabled={busy} onClick={() => void login({ demo: true })}>Open demo workspace</button>}
       </form>
     </div>
   </main>;
@@ -120,7 +120,7 @@ export function Workspace() {
       try {
         let account = await request<Session>("session");
         if (!active) return;
-        if (!account.staff && account.demo && !sessionStorage.getItem("inbox-signed-out")) {
+        if (!account.staff && account.openDemo && !sessionStorage.getItem("inbox-signed-out")) {
           account = await request<Session>("session", json("POST", { demo: true }));
         }
         const records = account.staff ? await request<InboxItem[]>("inbox") : [];
@@ -259,17 +259,17 @@ export function Workspace() {
           {current ? <Review key={current.id} item={current} asset={asset || undefined} back={() => setMobileReview(false)} notify={notify}
             edit={async (records) => {
               const item = await request<InboxItem>(`inbox/${current.id}`, json("PATCH", { revision: current.revision, records }));
-              replace(item); if (filter !== "all") setFilter("all");
+              replace(item); setSelected(item.id); if (filter !== "all") setFilter("all");
               notify("Draft changes checked.");
             }}
             reply={async (text) => {
               const item = await request<InboxItem>(`inbox/${current.id}/reply`, json("POST", { revision: current.revision, text }));
-              replace(item); if (filter !== "all") setFilter("all");
+              replace(item); setSelected(item.id); if (filter !== "all") setFilter("all");
               notify("Reply checked against the draft.");
             }}
             approve={async (acknowledged, resolution) => {
               const item = await request<InboxItem>(`inbox/${current.id}/approve`, json("POST", { revision: current.revision, acknowledged, resolution }));
-              replace(item); if (filter !== "all" && !isDepartment(filter)) setFilter("all");
+              replace(item); setSelected(item.id); if (filter !== "all" && !isDepartment(filter)) setFilter("all");
               notify(`${item.records.length} department record${item.records.length === 1 ? "" : "s"} approved.`);
             }} />
             : <section className="panel review-panel blank-review" aria-label="Message review"><EmptyState icon={ClipboardCheck} title="Select a message">The original message and its draft records will appear here.</EmptyState></section>}

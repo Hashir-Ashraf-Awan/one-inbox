@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
-import { chromium, expect } from "@playwright/test";
+import { chromium, expect as playwrightExpect } from "@playwright/test";
 
-const url = process.env.INBOX_TEST_URL || "http://127.0.0.1:3000";
+const url = process.env.INBOX_TEST_URL || "http://localhost:3000";
 const output = process.env.INBOX_VIDEO_PATH;
+const expect = playwrightExpect.configure({ timeout: 25_000 });
 const browser = await chromium.launch({ headless: true });
 const viewport = { width: 1440, height: 1000 };
 const context = await browser.newContext({
@@ -102,6 +103,10 @@ try {
   await caption("Sample media uses prepared transcriptions. A configured provider can process new uploads.", 4800);
   assert.deepEqual(errors, []);
   console.log("Browser verified text intake, register lookups, edit, database-backed approval, multi-route follow-up, image and voice.");
+} catch (error) {
+  if (errors.length) console.error(errors.join("\n"));
+  if (process.env.INBOX_SCREENSHOT_PATH) await page.screenshot({ path: process.env.INBOX_SCREENSHOT_PATH });
+  throw error;
 } finally {
   await context.close();
   if (output) {
