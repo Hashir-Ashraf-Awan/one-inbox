@@ -52,6 +52,9 @@ function matchingAmount(text: string, label: string) {
   return amountValue(match?.[1], match?.[2]);
 }
 
+export const isPlotAvailabilityEnquiry = (text: string) => /\b(?:available|availability|khali)\b/i.test(text)
+  && findPlotNumbers(text).length > 0;
+
 export function analyzeDemo(text: string): Suggestion {
   const common = emptyFields();
   const phone = [...text.matchAll(/(?:\+92[\s-]?3|\b03)\d{2}[\s-]?\d{7}\b/g)].at(-1)?.[0];
@@ -65,8 +68,8 @@ export function analyzeDemo(text: string): Suggestion {
   common.size = text.match(/\b(\d+(?:\.\d+)?\s*(?:marla|kanal))\b/i)?.[1]?.toLowerCase() ?? null;
 
   const records: RecordInput[] = [];
-  const add = (department: Department, fields: Partial<typeof common> = {}) =>
-    records.push({ department, title: recordTitles[department], fields: { ...common, ...fields } });
+  const add = (department: Department, fields: Partial<typeof common> = {}, title = recordTitles[department]) =>
+    records.push({ department, title, fields: { ...common, ...fields } });
 
   if (/\b(book\s+(?:kar|karein|this|a|plot)|book(?:ing)?\s+request|reserve|token)\b/i.test(text)) {
     const dealer = text.match(/\b(Rehmat Estate|Maple Properties|Blue Gate Real Estate)(?:\s*-\s*([\p{L} -]{1,35}))?/iu);
@@ -112,18 +115,25 @@ export function analyzeDemo(text: string): Suggestion {
     add("transfer", { details: /\b(possession|handover)\b/i.test(text) ? "Possession or handover request." : "File transfer request." });
   }
 
-  if (!records.length && /\b(saw your ad|budget|chahiye|looking for|interested|enquir(?:y|e)|inquir(?:y|e)|please call)\b/i.test(text)) {
+  const availability = isPlotAvailabilityEnquiry(text);
+  if (!records.length && (availability || /\b(saw your ad|budget|chahiye|looking for|interested|enquir(?:y|e)|inquir(?:y|e)|please call)\b/i.test(text))) {
     const range = text.match(new RegExp(`(?:budget|between)\\s*[: ]*${currency}${money}\\s*(?:se|to|and|[-–])\\s*${currency}${money}`, "i"));
     const blocks = [...text.matchAll(/\bblock\s+([a-z]\d?)\b/gi)];
     const budget = matchingAmount(text, "budget\\s*(?:around|about|is|of)?");
     const block = blocks.at(-1)?.[1].toUpperCase() ?? null;
     const corrected = blocks.length > 1 && /\b(nahi|nahin|actually|sorry|correction)\b/i.test(text);
+    const contactLine = availability && phone
+      ? text.split(/\r?\n/).find((line) => line.trimEnd().endsWith(phone))?.trim().slice(0, -phone.length).trim()
+      : undefined;
+    const contactName = contactLine?.match(/^[\p{L}'’-]+(?:[ \t]+[\p{L}'’-]+){1,4}$/u)?.[0];
     add("marketing", {
+      customer: common.customer ?? contactName ?? null,
       block: blocks.length > 1 && !corrected ? null : block,
       budgetMin: range ? amountValue(range[1], range[2] ?? range[4]) : null,
       budgetMax: range ? amountValue(range[3], range[4] ?? range[2]) : budget,
-      details: corrected ? "Sender corrected the requested block in the message." : null,
-    });
+      details: availability ? "Sender asks whether this plot is available."
+        : corrected ? "Sender corrected the requested block in the message." : null,
+    }, availability ? "Plot availability enquiry" : undefined);
     if (blocks.length > 1 && !corrected) {
       return { records, questions: ["Which block should we use for this enquiry?"] };
     }

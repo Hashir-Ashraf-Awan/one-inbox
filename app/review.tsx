@@ -48,6 +48,9 @@ function RecordCard({ record }: { record: ReviewRecord }) {
         <dt>{fieldLabel(key, record.department)}</dt>
         <dd>{typeof record.fields[key] === "number" ? formatMoney(record.fields[key]) : record.fields[key]}</dd>
       </div>)}
+      {record.department === "marketing" && record.fields.plot && <div className="wide">
+        <dt>Register availability</dt><dd>{record.facts.plot?.status ?? "Plot not found in the register"}</dd>
+      </div>}
     </dl>}
     <Evidence record={record} />
   </div>;

@@ -121,6 +121,38 @@ test("the live agent uses structured results and restricts tool queries to evide
   await db.onApplicationShutdown();
 });
 
+test("a specific availability enquiry keeps the plot and skips the size follow-up when the register has no match", async (context) => {
+  useTestKey(context, "gemini-test-key");
+  const db = new TestDatabase();
+  context.after(() => db.onApplicationShutdown());
+  const lookups = new TestLookups(db);
+  const lookup = context.mock.method(lookups, "facts", async (_fields: Parameters<Lookups["facts"]>[0]) => emptyFacts());
+  const inbox = new Inbox(db, new Agent(lookups));
+  context.mock.method(globalThis, "fetch", async () => Response.json({ candidates: [{ content: { role: "model", parts: [
+    { text: JSON.stringify({
+      records: [{ department: "marketing", title: "Plot availability enquiry",
+        fields: { ...emptyFields(), customer: "Faraz Ali", phone: "03000000024", block: "C", details: "Enquiry regarding availability of plot C-114" } }],
+      questions: ["Could you please confirm the required plot size for C-114 if you have a specific preference?"],
+    }) },
+  ] } }] }));
+
+  const draft = await inbox.ingest({
+    channel: "WhatsApp", sender: "", text: "AoA sir block C plot 114 available ha\nFaraz Ali 03000000024",
+  });
+  const [record] = draft.records;
+  assert.equal(draft.status, "review");
+  assert.equal(draft.title, "Plot availability enquiry · C-114");
+  assert.equal(record.fields.plot, "C-114");
+  assert.equal(record.fields.size, null);
+  assert.equal(record.facts.plot, null);
+  assert.deepEqual(draft.questions, []);
+  assert.deepEqual(record.questions, []);
+  assert.equal(lookup.mock.calls[0]?.arguments[0].plot, "C-114");
+  assert.equal(db.stored.length, 0);
+  const approved = await inbox.approve(draft.id, draft.revision, "staff@example.test", false, "");
+  assert.equal(approved.records[0].fields.plot, "C-114");
+});
+
 test("Gemini receives inline receipt and voice content with the declared MIME types", async (context) => {
   useTestKey(context, "gemini-test-key");
   const db = new TestDatabase();

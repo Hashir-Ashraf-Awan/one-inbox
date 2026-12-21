@@ -50,7 +50,7 @@ export const layouts: Record<Department, readonly Field[]> = {
   finance: ["plot", "customer", "amount", "date", "method", "reference", "details"],
   recovery: ["plot", "customer", "count", "amount", "date", "details"],
   service: ["plot", "customer", "phone", "details"],
-  marketing: ["customer", "phone", "size", "block", "budgetMin", "budgetMax", "details"],
+  marketing: ["plot", "customer", "phone", "size", "block", "budgetMin", "budgetMax", "details"],
   transfer: ["plot", "customer", "phone", "date", "details"],
 };
 
