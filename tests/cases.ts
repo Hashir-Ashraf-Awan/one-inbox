@@ -25,6 +25,8 @@ export const cases: Case[] = [
     expected: { sales: { plot: "A-114", price: 4_400_000 } } },
   { label: "Booking with a block-first plot", source: sample("booking").source.replace("A-118", "A-114"), status: "review",
     expected: { sales: { plot: "A-114", price: 4_400_000 } } },
+  { label: "Booking with separate block and plot labels", source: sample("booking").source.replace("Plot A-118", "Block A plot no. 112"), status: "review",
+    expected: { sales: { plot: "A-112", price: 4_400_000 } } },
   { label: "Late-fee dispute plus maintenance", ...sample("complaint"), status: "followup",
     expected: { finance: { plot: "A-133", date: "5 Dec", amount: null }, service: { plot: "A-133" } }, question: "how much" },
   { label: "Promise to pay", ...sample("recovery"), status: "review",

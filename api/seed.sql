@@ -1,4 +1,5 @@
 INSERT INTO plots (plot_number, block, size, status) VALUES
+  ('A-112', 'A', '5 marla', 'Available'),
   ('A-114', 'A', '5 marla', 'Available'),
   ('A-118', 'A', '5 marla', 'Available'),
   ('A-133', 'A', '5 marla', 'Allotted'),

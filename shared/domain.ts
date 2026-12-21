@@ -103,9 +103,23 @@ export type InboxItem = {
 };
 
 const plotText = (value: string) => value.toUpperCase().replace(/[\u2010-\u2014\u2212]/g, "-");
+const blockLabel = String.raw`BLOCK\s*[:#]?\s*([A-Z]{1,2})`;
+const plotNumberLabel = String.raw`PLOT\s*(?:(?:NO\.?|NUMBER)\s*)?[:#]?\s*(\d{2,5})`;
+const plotLabelSeparator = String.raw`[\s,;:/-]+`;
+const describedPlot = String.raw`(?:${blockLabel}${plotLabelSeparator}${plotNumberLabel}|${plotNumberLabel}${plotLabelSeparator}(?:IN\s+)?${blockLabel})`;
+const exactDescribedPlot = new RegExp(`^${describedPlot}$`);
+const mentionedDescribedPlot = new RegExp(String.raw`\b${describedPlot}(?![\w-])`, "g");
+
+function describedPlotNumber(match: RegExpMatchArray): string {
+  const [, firstBlock, lastNumber, firstNumber, lastBlock] = match;
+  return `${firstBlock ?? lastBlock}-${lastNumber ?? firstNumber}`;
+}
 
 export function canonicalPlotNumber(value: string): string | null {
-  const compact = plotText(value).replace(/\s+/g, "");
+  const text = plotText(value).trim();
+  const described = exactDescribedPlot.exec(text);
+  if (described) return describedPlotNumber(described);
+  const compact = text.replace(/\s+/g, "");
   const blockFirst = /^([A-Z]{1,2})-?(\d{2,5})$/.exec(compact);
   if (blockFirst) return `${blockFirst[1]}-${blockFirst[2]}`;
   const numberFirst = /^(\d{2,5})-([A-Z]{1,2})$/.exec(compact);
@@ -117,9 +131,10 @@ export const normalizePlot = (value: string) =>
 
 export function findPlotNumbers(source: string): string[] {
   const text = plotText(source);
+  const described = Array.from(text.matchAll(mentionedDescribedPlot), describedPlotNumber);
   const labeled = Array.from(text.matchAll(/\bPLOT\s*(?:(?:NO\.?|NUMBER)\s*)?[:#]?\s*\b([A-Z]{1,2}\s*-?\s*\d{2,5}|\d{2,5}\s*-\s*[A-Z]{1,2})(?![\w-])/g), (match) => match[1]);
   const standalone = text.match(/(?<![\w-])(?:[A-Z]{1,2}(?:\s*-\s*)?\d{2,5}|\d{2,5}\s*-\s*[A-Z]{1,2})(?![\w-])/g) ?? [];
-  return [...new Set([...labeled, ...standalone].map(normalizePlot))];
+  return [...new Set([...described, ...labeled.map(normalizePlot), ...standalone.map(normalizePlot)])];
 }
 
 export const formatMoney = (value: number) => new Intl.NumberFormat("en-PK").format(value);

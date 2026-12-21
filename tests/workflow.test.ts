@@ -53,12 +53,35 @@ test("message instructions are discarded while business evidence is retained", (
   assert.deepEqual(analyzeDemo(screenSource(source).safe).records.map((record) => record.department), ["service"]);
 });
 
-test("plot references retain leading zeros and recognize either order", () => {
+test("plot references retain leading zeros and recognize either order and separate labels", () => {
   assert.equal(canonicalPlotNumber("114-A"), "A-114");
   assert.equal(canonicalPlotNumber("A-114"), "A-114");
   assert.equal(canonicalPlotNumber(" 064 – c "), "C-064");
+  assert.equal(canonicalPlotNumber("block A plot no. 112"), "A-112");
+  assert.equal(canonicalPlotNumber("Plot 064 in Block C"), "C-064");
   assert.deepEqual(findPlotNumbers("Plot number: 114 - A. Compare with A-114 and B117."), ["A-114", "B-117"]);
+  assert.deepEqual(findPlotNumbers("The street light in Block A plot no.\n112 is out."), ["A-112"]);
+  assert.deepEqual(findPlotNumbers("Block A needs a street light. Plot 112 is in a different block."), []);
   assert.deepEqual(findPlotNumbers("2026-12-21. Ref INV-114-A. Phone 0321-4455667."), []);
+});
+
+test("a follow-up can correct a plot using separate block and plot labels", async (context) => {
+  useTestKey(context);
+  const previous = process.env.DEMO_MODE;
+  process.env.DEMO_MODE = "true";
+  const db = new TestDatabase();
+  context.after(async () => {
+    if (previous === undefined) delete process.env.DEMO_MODE;
+    else process.env.DEMO_MODE = previous;
+    await db.onApplicationShutdown();
+  });
+  const inbox = new Inbox(db, new Agent(new TestLookups(db)));
+  const before = await inbox.ingest({ channel: "WhatsApp", sender: "Test resident", text: "Street light out at plot A-133." });
+  const after = await inbox.reply(before.id, before.revision, "Correction: block A plot no. 112");
+  assert.equal(after.records[0].fields.plot, "A-112");
+  assert.equal(after.records[0].facts.plot?.plot, "A-112");
+  assert.equal(after.title, "Service complaint · A-112");
+  assert.equal(after.status, "review");
 });
 
 test("the live agent uses structured results and restricts tool queries to evidence in the message", async (context) => {

@@ -79,8 +79,10 @@ export class Inbox {
       const draft = this.#get(id, revision);
       const source = `${draft.item.source}\n\nFollow-up reply:\n${text}`;
       if (source.length > 18_000) throw new BadRequestException("This draft reached the message limit. Paste the relevant details into a new message.");
-      const analyzed = await this.agent.process(source, draft.item.channel, !this.agent.hasProvider, draft.item.title);
-      const item: InboxItem = { ...draft.item, ...analyzed, source, revision: revision + 1, flagged: draft.item.flagged || analyzed.flagged };
+      const analyzed = await this.agent.process(source, draft.item.channel);
+      const plot = analyzed.records[0]?.fields.plot;
+      const title = plot && plot !== draft.item.records[0]?.fields.plot ? analyzed.title : draft.item.title;
+      const item: InboxItem = { ...draft.item, ...analyzed, title, source, revision: revision + 1, flagged: draft.item.flagged || analyzed.flagged };
       this.#set(item);
       return item;
     });

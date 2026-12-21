@@ -58,7 +58,7 @@ export function analyzeDemo(text: string): Suggestion {
   const name = text.match(/(?:client|owner|depositor|customer|name)\s*:\s*([\p{L}][\p{L} .'-]{1,80}?)(?=\s*[(,;:\n]|\s+\+?\d|\.\s|\s*$)/iu)
     ?? text.match(/\bowner\s+([\p{L}][\p{L} '-]{1,80}?)(?=[,.;\n]|\s*$)/iu)
     ?? text.match(/\s-\s+([\p{L}]+(?: +[\p{L}]+){1,4})\s*$/u);
-  common.plot = findPlotNumbers(text)[0] ?? null;
+  common.plot = text.split(/\nFollow-up reply:\s*/).reverse().map((part) => findPlotNumbers(part)[0]).find(Boolean) ?? null;
   common.phone = phone ?? null;
   common.customer = name?.[1]?.trim().replace(/\.$/, "") ?? null;
   common.date = [...text.matchAll(new RegExp(datePattern.source, "gi"))].at(-1)?.[1] ?? null;
