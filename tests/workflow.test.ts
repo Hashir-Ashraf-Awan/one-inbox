@@ -6,7 +6,7 @@ import { Database } from "../api/database";
 import { analyzeDemo } from "../api/demo";
 import { Inbox } from "../api/inbox";
 import { Lookups, type ToolName } from "../api/lookups";
-import { emptyFacts, emptyFields, type InboxItem } from "../shared/domain";
+import { canonicalPlotNumber, emptyFacts, emptyFields, findPlotNumbers, type InboxItem } from "../shared/domain";
 
 function useTestKey(context: TestContext, key?: string) {
   const previous = process.env.GEMINI_API_KEY;
@@ -53,6 +53,14 @@ test("message instructions are discarded while business evidence is retained", (
   assert.deepEqual(analyzeDemo(screenSource(source).safe).records.map((record) => record.department), ["service"]);
 });
 
+test("plot references retain leading zeros and recognize either order", () => {
+  assert.equal(canonicalPlotNumber("114-A"), "A-114");
+  assert.equal(canonicalPlotNumber("A-114"), "A-114");
+  assert.equal(canonicalPlotNumber(" 064 – c "), "C-064");
+  assert.deepEqual(findPlotNumbers("Plot number: 114 - A. Compare with A-114 and B117."), ["A-114", "B-117"]);
+  assert.deepEqual(findPlotNumbers("2026-12-21. Ref INV-114-A. Phone 0321-4455667."), []);
+});
+
 test("the live agent uses structured results and restricts tool queries to evidence in the message", async (context) => {
   useTestKey(context, "gemini-test-key");
   const db = new TestDatabase();
@@ -77,13 +85,14 @@ test("the live agent uses structured results and restricts tool queries to evide
     assert.equal(unrelated.id, "unrelated");
     assert.match(unrelated.response.result.error, /absent/);
     return Response.json({ candidates: [{ content: { role: "model", parts: [{ text: JSON.stringify({
-      records: [{ department: "service", title: "Street light repair", fields: { ...emptyFields(), plot: "A-133", details: "Street light out" } }],
+      records: [{ department: "service", title: "Street light repair", fields: { ...emptyFields(), plot: "133-A", details: "Street light out" } }],
       questions: [],
     }) }] } }] });
   });
-  const result = await agent.process("Street light out at plot A-133.", "WhatsApp", false);
+  const result = await agent.process("Street light out at plot 133-A.", "WhatsApp", false);
   assert.equal(result.status, "review");
   assert.equal(result.engine, "gemini");
+  assert.equal(result.records[0].fields.plot, "A-133");
   assert.equal(result.records[0].facts.plot?.plot, "A-133");
   assert.deepEqual(tools.calls, ["lookup_plot", "lookup_plot"]);
   await db.onApplicationShutdown();

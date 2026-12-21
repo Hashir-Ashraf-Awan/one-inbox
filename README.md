@@ -57,4 +57,4 @@ npm run eval
 npm run eval -- --live
 ```
 
-The evaluator compares department routes, 37 specified field values, follow-up status and instruction flags across 12 cases. Use a **demo or test database** for both evaluation commands. The live run requires a provider key. In Compose, run the demo evaluation with `docker compose exec app node dist/tests/evaluate.js`. [Expected cases](tests/cases.ts)
+The evaluator compares department routes, 41 specified field values, follow-up status and instruction flags across 14 cases. Use a **demo or test database** for both evaluation commands. The live run requires a provider key. In Compose, run the demo evaluation with `docker compose exec app node dist/tests/evaluate.js`. [Expected cases](tests/cases.ts)

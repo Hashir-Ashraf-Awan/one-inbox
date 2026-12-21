@@ -5,9 +5,11 @@ import { Database } from "./database";
 
 const plotArgs = z.object({ plot: z.string().trim().min(1).max(24) }).strict();
 const dealerArgs = z.object({ name: z.string().trim().min(2).max(120) }).strict();
+const registeredPlot = `SELECT plot_number FROM plots WHERE plot_number IN ($1, $2)
+  ORDER BY (plot_number = $1) DESC LIMIT 1`;
 
 export const lookupTools = {
-  lookup_plot: { description: "Find a plot by its exact plot number and check its block, size and status.", schema: plotArgs, field: "plot" },
+  lookup_plot: { description: "Find a plot by its number in block-first or number-first order and check its block, size and status.", schema: plotArgs, field: "plot" },
   lookup_owner: { description: "Find the registered owner's name for an exact plot number.", schema: plotArgs, field: "plot" },
   lookup_dealer: { description: "Find a registered dealer by agent name or company.", schema: dealerArgs, field: "name" },
   lookup_dues: { description: "Find the open installment count and total due in PKR for an exact plot number.", schema: plotArgs, field: "plot" },
@@ -32,18 +34,19 @@ export class Lookups {
     }
     const { plot } = plotArgs.parse(input);
     const key = normalizePlot(plot);
+    const keys = [key, key.replace(/^([A-Z]{1,2})-(\d{2,5})$/, "$2-$1")];
     switch (tool) {
       case "lookup_plot":
         return (await pool.query<NonNullable<Facts["plot"]>>(
-          'SELECT plot_number AS plot, block, size, status FROM plots WHERE plot_number = $1', [key],
+          `SELECT plot_number AS plot, block, size, status FROM plots WHERE plot_number = (${registeredPlot})`, keys,
         )).rows[0] ?? null;
       case "lookup_owner":
         return (await pool.query<NonNullable<Facts["owner"]>>(
-          'SELECT plot_number AS plot, name FROM owners WHERE plot_number = $1', [key],
+          `SELECT plot_number AS plot, name FROM owners WHERE plot_number = (${registeredPlot})`, keys,
         )).rows[0] ?? null;
       case "lookup_dues":
         return (await pool.query<NonNullable<Facts["dues"]>>(
-          'SELECT plot_number AS plot, installments, amount FROM dues WHERE plot_number = $1', [key],
+          `SELECT plot_number AS plot, installments, amount FROM dues WHERE plot_number = (${registeredPlot})`, keys,
         )).rows[0] ?? null;
     }
   }

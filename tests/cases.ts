@@ -21,6 +21,10 @@ function sample(slug: string) {
 export const cases: Case[] = [
   { label: "Roman Urdu booking", ...sample("booking"), status: "review",
     expected: { sales: { plot: "A-118", customer: "Usman Tariq", price: 4_400_000, amount: 300_000, phone: "0321-4455667" } } },
+  { label: "Booking with a number-first plot", source: sample("booking").source.replace("A-118", "114-A"), status: "review",
+    expected: { sales: { plot: "A-114", price: 4_400_000 } } },
+  { label: "Booking with a block-first plot", source: sample("booking").source.replace("A-118", "A-114"), status: "review",
+    expected: { sales: { plot: "A-114", price: 4_400_000 } } },
   { label: "Late-fee dispute plus maintenance", ...sample("complaint"), status: "followup",
     expected: { finance: { plot: "A-133", date: "5 Dec", amount: null }, service: { plot: "A-133" } }, question: "how much" },
   { label: "Promise to pay", ...sample("recovery"), status: "review",

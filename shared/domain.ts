@@ -102,7 +102,24 @@ export type InboxItem = {
   approvedBy?: string;
 };
 
+const plotText = (value: string) => value.toUpperCase().replace(/[\u2010-\u2014\u2212]/g, "-");
+
+export function canonicalPlotNumber(value: string): string | null {
+  const compact = plotText(value).replace(/\s+/g, "");
+  const blockFirst = /^([A-Z]{1,2})-?(\d{2,5})$/.exec(compact);
+  if (blockFirst) return `${blockFirst[1]}-${blockFirst[2]}`;
+  const numberFirst = /^(\d{2,5})-([A-Z]{1,2})$/.exec(compact);
+  return numberFirst ? `${numberFirst[2]}-${numberFirst[1]}` : null;
+}
+
 export const normalizePlot = (value: string) =>
-  value.trim().toUpperCase().replace(/\s+/g, "").replace(/^([A-Z]{1,2})-?(\d{2,5})$/, "$1-$2");
+  canonicalPlotNumber(value) ?? plotText(value).replace(/\s+/g, "");
+
+export function findPlotNumbers(source: string): string[] {
+  const text = plotText(source);
+  const labeled = Array.from(text.matchAll(/\bPLOT\s*(?:(?:NO\.?|NUMBER)\s*)?[:#]?\s*\b([A-Z]{1,2}\s*-?\s*\d{2,5}|\d{2,5}\s*-\s*[A-Z]{1,2})(?![\w-])/g), (match) => match[1]);
+  const standalone = text.match(/(?<![\w-])(?:[A-Z]{1,2}(?:\s*-\s*)?\d{2,5}|\d{2,5}\s*-\s*[A-Z]{1,2})(?![\w-])/g) ?? [];
+  return [...new Set([...labeled, ...standalone].map(normalizePlot))];
+}
 
 export const formatMoney = (value: number) => new Intl.NumberFormat("en-PK").format(value);

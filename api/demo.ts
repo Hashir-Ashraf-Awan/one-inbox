@@ -1,4 +1,4 @@
-import { emptyFields, normalizePlot, recordTitles, type Channel, type Department, type RecordInput, type Suggestion } from "../shared/domain";
+import { emptyFields, findPlotNumbers, recordTitles, type Channel, type Department, type RecordInput, type Suggestion } from "../shared/domain";
 
 export const sampleMessages: { slug: string; title: string; sender: string; channel: Channel; text: string; attachment?: string }[] = [
   {
@@ -54,12 +54,11 @@ function matchingAmount(text: string, label: string) {
 
 export function analyzeDemo(text: string): Suggestion {
   const common = emptyFields();
-  const plot = text.match(/(?:\bplot\s*(?:(?:no\.?|number)\s*)?[:#]?\s*\b([a-z]{1,2}\s*-?\s*\d{2,5})\b|\b([a-z]{1,2}\s*-\s*\d{2,5})\b)/i);
   const phone = [...text.matchAll(/(?:\+92[\s-]?3|\b03)\d{2}[\s-]?\d{7}\b/g)].at(-1)?.[0];
   const name = text.match(/(?:client|owner|depositor|customer|name)\s*:\s*([\p{L}][\p{L} .'-]{1,80}?)(?=\s*[(,;:\n]|\s+\+?\d|\.\s|\s*$)/iu)
     ?? text.match(/\bowner\s+([\p{L}][\p{L} '-]{1,80}?)(?=[,.;\n]|\s*$)/iu)
     ?? text.match(/\s-\s+([\p{L}]+(?: +[\p{L}]+){1,4})\s*$/u);
-  common.plot = plot ? normalizePlot(plot[1] ?? plot[2]) : null;
+  common.plot = findPlotNumbers(text)[0] ?? null;
   common.phone = phone ?? null;
   common.customer = name?.[1]?.trim().replace(/\.$/, "") ?? null;
   common.date = [...text.matchAll(new RegExp(datePattern.source, "gi"))].at(-1)?.[1] ?? null;
