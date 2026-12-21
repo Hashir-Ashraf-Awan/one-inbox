@@ -5,7 +5,7 @@ import {
   ArrowDown, ArrowRight, BadgeCheck, CheckCircle2, ChevronRight, ClipboardCheck, Inbox, ListFilter,
   LoaderCircle, LogOut, Menu, MessageSquareReply, Plus, RefreshCw, Search, X,
 } from "lucide-react";
-import { canonicalPlotNumber, departments, findPlotNumbers, type Department, type InboxItem } from "../shared/domain";
+import { canonicalPlotNumber, departments, findPlotNumbers, samePlot, type Department, type InboxItem } from "../shared/domain";
 import { Intake, sampleAsset } from "./intake";
 import { Review } from "./review";
 import { ChannelMark, DepartmentBadge, EmptyState, Logo, StatusBadge, TownLogo, departmentIcons, shortDepartment } from "./ui";
@@ -180,8 +180,8 @@ export function Workspace() {
   const searchPlot = canonicalPlotNumber(search);
   const filtered = scope.filter((item) => {
     if (!search) return true;
-    if (searchPlot && (findPlotNumbers(item.source).includes(searchPlot)
-      || item.records.some(({ fields }) => typeof fields.plot === "string" && canonicalPlotNumber(fields.plot) === searchPlot))) return true;
+    if (searchPlot && (findPlotNumbers(item.source).some((plot) => samePlot(plot, searchPlot))
+      || item.records.some(({ fields }) => typeof fields.plot === "string" && samePlot(fields.plot, searchPlot)))) return true;
     return [item.title, item.sender, item.source, item.channel, ...item.records.map((record) => departments[record.department])]
       .some((entry) => entry.toLowerCase().includes(search));
   });

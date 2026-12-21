@@ -1,4 +1,4 @@
-import { emptyFields, findPlotNumbers, recordTitles, type Channel, type Department, type RecordInput, type Suggestion } from "../shared/domain";
+import { emptyFields, findBlockLetters, findPlotNumbers, recordTitles, type Channel, type Department, type RecordInput, type Suggestion } from "../shared/domain";
 
 export const sampleMessages: { slug: string; title: string; sender: string; channel: Channel; text: string; attachment?: string }[] = [
   {
@@ -52,8 +52,9 @@ function matchingAmount(text: string, label: string) {
   return amountValue(match?.[1], match?.[2]);
 }
 
-export const isPlotAvailabilityEnquiry = (text: string) => /\b(?:available|availability|khali)\b/i.test(text)
-  && findPlotNumbers(text).length > 0;
+// "available" and its common misspellings, Roman Urdu (khali, dastiyab, milega) and Urdu script.
+const availabilityWords = /\b(?:avail|aval)\w*|\b(?:khaa?li|vacant|dastiy?aa?b|milega|milay\s*ga|mil\s+(?:sakta|skta|sakti|jaye|jae|jayega|jaega)|still\s+(?:there|open))\b|دستیاب|خالی|ملے\s*گا|مل\s*(?:سکتا|سکتی|جائے)/iu;
+export const isPlotAvailabilityEnquiry = (text: string) => availabilityWords.test(text) && findPlotNumbers(text).length > 0;
 
 export function analyzeDemo(text: string): Suggestion {
   const common = emptyFields();
@@ -61,7 +62,8 @@ export function analyzeDemo(text: string): Suggestion {
   const name = text.match(/(?:client|owner|depositor|customer|name)\s*:\s*([\p{L}][\p{L} .'-]{1,80}?)(?=\s*[(,;:\n]|\s+\+?\d|\.\s|\s*$)/iu)
     ?? text.match(/\bowner\s+([\p{L}][\p{L} '-]{1,80}?)(?=[,.;\n]|\s*$)/iu)
     ?? text.match(/\s-\s+([\p{L}]+(?: +[\p{L}]+){1,4})\s*$/u);
-  common.plot = text.split(/\nFollow-up reply:\s*/).reverse().map((part) => findPlotNumbers(part)[0]).find(Boolean) ?? null;
+  const latestPlots = text.split(/\nFollow-up reply:\s*/).reverse().map((part) => findPlotNumbers(part)).find((plots) => plots.length) ?? [];
+  common.plot = latestPlots[0] ?? null;
   common.phone = phone ?? null;
   common.customer = name?.[1]?.trim().replace(/\.$/, "") ?? null;
   common.date = [...text.matchAll(new RegExp(datePattern.source, "gi"))].at(-1)?.[1] ?? null;
@@ -118,23 +120,30 @@ export function analyzeDemo(text: string): Suggestion {
   const availability = isPlotAvailabilityEnquiry(text);
   if (!records.length && (availability || /\b(saw your ad|budget|chahiye|looking for|interested|enquir(?:y|e)|inquir(?:y|e)|please call)\b/i.test(text))) {
     const range = text.match(new RegExp(`(?:budget|between)\\s*[: ]*${currency}${money}\\s*(?:se|to|and|[-–])\\s*${currency}${money}`, "i"));
-    const blocks = [...text.matchAll(/\bblock\s+([a-z]\d?)\b/gi)];
+    const blocks = findBlockLetters(text);
     const budget = matchingAmount(text, "budget\\s*(?:around|about|is|of)?");
-    const block = blocks.at(-1)?.[1].toUpperCase() ?? null;
-    const corrected = blocks.length > 1 && /\b(nahi|nahin|actually|sorry|correction)\b/i.test(text);
+    const block = blocks.at(-1) ?? null;
+    const corrected = new Set(blocks).size > 1 && /\b(nahi|nahin|actually|sorry|correction)\b/i.test(text);
     const contactLine = availability && phone
       ? text.split(/\r?\n/).find((line) => line.trimEnd().endsWith(phone))?.trim().slice(0, -phone.length).trim()
       : undefined;
     const contactName = contactLine?.match(/^[\p{L}'’-]+(?:[ \t]+[\p{L}'’-]+){1,4}$/u)?.[0];
-    add("marketing", {
-      customer: common.customer ?? contactName ?? null,
-      block: blocks.length > 1 && !corrected ? null : block,
-      budgetMin: range ? amountValue(range[1], range[2] ?? range[4]) : null,
-      budgetMax: range ? amountValue(range[3], range[4] ?? range[2]) : budget,
-      details: availability ? "Sender asks whether this plot is available."
-        : corrected ? "Sender corrected the requested block in the message." : null,
-    }, availability ? "Plot availability enquiry" : undefined);
-    if (blocks.length > 1 && !corrected) {
+    // One record per plot when an enquiry asks about several ("block C plot 114 aur 116 available hain?").
+    const plots = availability && latestPlots.length > 1 ? latestPlots.slice(0, 6) : [common.plot];
+    // Plots fix their own blocks, so only a plotless enquiry with two different blocks is ambiguous.
+    const conflicting = new Set(blocks).size > 1 && !corrected && plots.some((plot) => !plot);
+    for (const plot of plots) {
+      add("marketing", {
+        plot,
+        customer: common.customer ?? contactName ?? null,
+        block: conflicting ? null : block,
+        budgetMin: range ? amountValue(range[1], range[2] ?? range[4]) : null,
+        budgetMax: range ? amountValue(range[3], range[4] ?? range[2]) : budget,
+        details: availability ? "Sender asks whether this plot is available."
+          : corrected ? "Sender corrected the requested block in the message." : null,
+      }, availability ? "Plot availability enquiry" : undefined);
+    }
+    if (conflicting) {
       return { records, questions: ["Which block should we use for this enquiry?"] };
     }
   }

@@ -5,8 +5,12 @@ import { Database } from "./database";
 
 const plotArgs = z.object({ plot: z.string().trim().min(1).max(24) }).strict();
 const dealerArgs = z.object({ name: z.string().trim().min(2).max(120) }).strict();
-const registeredPlot = `SELECT plot_number FROM plots WHERE plot_number IN ($1, $2)
-  ORDER BY (plot_number = $1) DESC LIMIT 1`;
+// Finds the plot as written, number first, or with other leading zeros: C-60 and 60-C both find C-060.
+const registeredPlot = `SELECT plot_number FROM plots
+  WHERE plot_number IN ($1, $2) OR $3::text IS NOT NULL AND (
+    split_part(plot_number, '-', 1) = $3 AND ltrim(split_part(plot_number, '-', 2), '0') = ltrim($4::text, '0')
+    OR split_part(plot_number, '-', 2) = $3 AND ltrim(split_part(plot_number, '-', 1), '0') = ltrim($4::text, '0'))
+  ORDER BY (plot_number = $1) DESC, (plot_number = $2) DESC, plot_number LIMIT 1`;
 
 export const lookupTools = {
   lookup_plot: { description: "Find a plot by its number in block-first or number-first order and check its block, size and status.", schema: plotArgs, field: "plot" },
@@ -34,7 +38,8 @@ export class Lookups {
     }
     const { plot } = plotArgs.parse(input);
     const key = normalizePlot(plot);
-    const keys = [key, key.replace(/^([A-Z]{1,2})-(\d{2,5})$/, "$2-$1")];
+    const parts = /^([A-Z]{1,2})-(\d{2,5})$/.exec(key);
+    const keys = [key, parts ? `${parts[2]}-${parts[1]}` : key, parts?.[1] ?? null, parts?.[2] ?? null];
     switch (tool) {
       case "lookup_plot":
         return (await pool.query<NonNullable<Facts["plot"]>>(
