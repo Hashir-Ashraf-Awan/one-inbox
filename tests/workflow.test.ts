@@ -1,12 +1,22 @@
 import "reflect-metadata";
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test, type TestContext } from "node:test";
 import { Agent, screenSource } from "../api/agent";
 import { Database } from "../api/database";
 import { analyzeDemo } from "../api/demo";
 import { Inbox } from "../api/inbox";
 import { Lookups, type ToolName } from "../api/lookups";
 import { emptyFacts, emptyFields, type InboxItem } from "../shared/domain";
+
+function useTestKey(context: TestContext, key?: string) {
+  const previous = process.env.GEMINI_API_KEY;
+  if (key === undefined) delete process.env.GEMINI_API_KEY;
+  else process.env.GEMINI_API_KEY = key;
+  context.after(() => {
+    if (previous === undefined) delete process.env.GEMINI_API_KEY;
+    else process.env.GEMINI_API_KEY = previous;
+  });
+}
 
 class TestDatabase extends Database {
   stored: InboxItem[] = [];
@@ -44,34 +54,64 @@ test("message instructions are discarded while business evidence is retained", (
 });
 
 test("the live agent uses structured results and restricts tool queries to evidence in the message", async (context) => {
+  useTestKey(context, "gemini-test-key");
   const db = new TestDatabase();
   const tools = new TestLookups(db);
   const agent = new Agent(tools);
   const calls = [
-    { type: "function_call", name: "lookup_plot", arguments: '{"plot":"A-133"}', call_id: "related" },
-    { type: "function_call", name: "lookup_owner", arguments: '{"plot":"Z-999"}', call_id: "unrelated" },
+    { functionCall: { name: "lookup_plot", args: { plot: "A-133" }, id: "related" }, thoughtSignature: "opaque-signature" },
+    { functionCall: { name: "lookup_owner", args: { plot: "Z-999" }, id: "unrelated" } },
   ];
   let round = 0;
-  context.mock.method(globalThis, "fetch", async (_url: string, options: RequestInit) => {
+  context.mock.method(globalThis, "fetch", async (url: string, options: RequestInit) => {
     const input = JSON.parse(String(options.body));
-    assert.equal(input.text.format.strict, true);
-    if (++round === 1) return Response.json({ output: calls });
-    const unrelated = input.input.find((element: { call_id?: string; type: string }) =>
-      element.call_id === "unrelated" && element.type === "function_call_output");
-    assert.match(unrelated.output, /absent/);
-    return Response.json({ output: [{ type: "message", content: [{ type: "output_text", text: JSON.stringify({
+    assert.equal(new URL(url).hostname, "generativelanguage.googleapis.com");
+    assert.equal(new Headers(options.headers).get("x-goog-api-key"), "gemini-test-key");
+    assert.equal(input.generationConfig.responseMimeType, "application/json");
+    assert.equal(input.generationConfig.responseJsonSchema.additionalProperties, false);
+    if (++round === 1) return Response.json({ candidates: [{ content: { role: "model", parts: calls } }] });
+    assert.deepEqual(input.contents[1].parts, calls);
+    const [related, unrelated] = input.contents[2].parts.map((part: { functionResponse: unknown }) => part.functionResponse);
+    assert.equal(related.id, "related");
+    assert.equal(related.response.result.plot, "A-133");
+    assert.equal(unrelated.id, "unrelated");
+    assert.match(unrelated.response.result.error, /absent/);
+    return Response.json({ candidates: [{ content: { role: "model", parts: [{ text: JSON.stringify({
       records: [{ department: "service", title: "Street light repair", fields: { ...emptyFields(), plot: "A-133", details: "Street light out" } }],
       questions: [],
-    }) }] }] });
+    }) }] } }] });
   });
   const result = await agent.process("Street light out at plot A-133.", "WhatsApp", false);
   assert.equal(result.status, "review");
+  assert.equal(result.engine, "gemini");
   assert.equal(result.records[0].facts.plot?.plot, "A-133");
   assert.deepEqual(tools.calls, ["lookup_plot", "lookup_plot"]);
   await db.onApplicationShutdown();
 });
 
+test("Gemini receives inline receipt and voice content with the declared MIME types", async (context) => {
+  useTestKey(context, "gemini-test-key");
+  const db = new TestDatabase();
+  context.after(() => db.onApplicationShutdown());
+  const agent = new Agent(new TestLookups(db));
+  const buffer = Buffer.from("test attachment");
+  const types: string[] = [];
+  context.mock.method(globalThis, "fetch", async (_url: string, options: RequestInit) => {
+    const input = JSON.parse(String(options.body));
+    const part = input.contents[0].parts[1].inlineData;
+    assert.equal(part.data, buffer.toString("base64"));
+    types.push(part.mimeType);
+    return Response.json({ candidates: [{ content: { role: "model", parts: [
+      { text: "internal", thought: true }, { text: "Plot A-133" },
+    ] } }] });
+  });
+  assert.equal(await agent.readMedia({ name: "receipt.png", buffer, mime: "image/png" }, ""), "Plot A-133");
+  assert.equal(await agent.readMedia({ name: "voice.m4a", buffer, mime: "audio/mp4" }, ""), "Plot A-133");
+  assert.deepEqual(types, ["image/png", "audio/m4a"]);
+});
+
 test("a mixed draft is withheld until an authorized reviewer resolves its required fields", async (context) => {
+  useTestKey(context);
   const previous = process.env.DEMO_MODE;
   process.env.DEMO_MODE = "true";
   const db = new TestDatabase();

@@ -93,7 +93,7 @@ export type InboxItem = {
   attachment: string | null;
   receivedAt: string;
   status: "review" | "followup" | "approved";
-  engine: "demo" | "openai";
+  engine: "demo" | "gemini" | "openai";
   flagged: boolean;
   records: ReviewRecord[];
   questions: string[];

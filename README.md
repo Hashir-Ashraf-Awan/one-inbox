@@ -30,7 +30,7 @@ The NestJS API initializes the PostgreSQL tables at startup and seeds plot, owne
 
 ## Live AI
 
-Set `OPENAI_API_KEY` in `.env` or in the host's secret settings, then restart. The app uses OpenAI Responses with tool calling and strict JSON outputs for routing and image transcription, and `gpt-transcribe` for voice. Both models are configurable. Without a key, demo mode uses local English and Roman Urdu parsing and prepared transcriptions for the two bundled synthetic media files. Custom media processing requires a provider key. [Responses tool calling](https://developers.openai.com/api/docs/guides/function-calling) · [Image inputs](https://developers.openai.com/api/docs/guides/images-vision) · [File transcription](https://developers.openai.com/api/docs/guides/speech-to-text)
+Set `GEMINI_API_KEY` in `.env` or in the host's secret settings, then restart. The app uses Gemini for record extraction with function calling and structured JSON, receipt OCR, and voice transcription. Set `GEMINI_MODEL` to override the default `gemini-3.8-flash`. Demo mode without a key uses local English and Roman Urdu parsing and prepared transcriptions for the two bundled synthetic media files. [Gemini function calling](https://aistudio.google.com/docs/function-calling) · [Structured output](https://aistudio.google.com/docs/structured-output) · [Image inputs](https://aistudio.google.com/docs/image-understanding) · [Audio transcription](https://aistudio.google.com/docs/audio)
 
 ## MCP
 

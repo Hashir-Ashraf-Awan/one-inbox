@@ -12,7 +12,7 @@ const db = new Database();
 const agent = new Agent(new Lookups(db));
 
 async function main() {
-  if (live && !agent.hasProvider) throw new Error("Set OPENAI_API_KEY for the live eval.");
+  if (live && !agent.hasProvider) throw new Error("Set GEMINI_API_KEY for the live eval.");
   await db.initialize(true);
   let routePass = 0;
   let fieldPass = 0;
@@ -51,7 +51,7 @@ async function main() {
     rows.push({ case: test.label, result: issues.length ? "FAIL" : "PASS", checks: issues.join("; ") });
   }
   console.table(rows);
-  console.log(`${live ? "OpenAI" : "Demo"}  ·  routing ${routePass}/${cases.length}  ·  fields ${fieldPass}/${fieldCount}  ·  full cases ${fullPass}/${cases.length}`);
+  console.log(`${live ? "Gemini" : "Demo"}  ·  routing ${routePass}/${cases.length}  ·  fields ${fieldPass}/${fieldCount}  ·  full cases ${fullPass}/${cases.length}`);
   if (fullPass !== cases.length) process.exitCode = 1;
 }
 
