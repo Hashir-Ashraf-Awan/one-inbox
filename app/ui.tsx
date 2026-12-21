@@ -1,9 +1,10 @@
 "use client";
 
 import {
-  ArrowRightLeft, AudioLines, Banknote, Building2, CircleHelp, CircleCheck, FileImage, House,
+  ArrowRightLeft, AudioLines, Banknote, CircleHelp, CircleCheck, FileImage, House,
   Mail, Megaphone, MessageCircle, Smartphone, WalletCards,
 } from "lucide-react";
+import Image from "next/image";
 import { departments, type Channel, type Department, type InboxItem } from "../shared/domain";
 
 export const departmentIcons = {
@@ -29,10 +30,16 @@ export function StatusBadge({ status }: { status: InboxItem["status"] }) {
   return <span className={`status-badge ${status}`}><i />{statusLabels[status]}</span>;
 }
 
+export function TownLogo() {
+  return <span className="town-logo">
+    <Image src="/etihad-town-logo.png" alt="Etihad Town" width={500} height={250} unoptimized loading="eager" />
+  </span>;
+}
+
 export function Logo({ compact = false }: { compact?: boolean }) {
   return <div className={`brand${compact ? " compact" : ""}`}>
-    <div className="brand-mark"><Building2 size={21} strokeWidth={1.8} /></div>
-    <div><strong>One Inbox</strong><span>ETIHAD TOWN</span></div>
+    <TownLogo />
+    <strong>One Inbox</strong>
   </div>;
 }
 

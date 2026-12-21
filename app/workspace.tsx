@@ -8,7 +8,7 @@ import {
 import { departments, type Department, type InboxItem } from "../shared/domain";
 import { Intake, sampleAsset } from "./intake";
 import { Review } from "./review";
-import { ChannelMark, DepartmentBadge, EmptyState, Logo, StatusBadge, departmentIcons, shortDepartment } from "./ui";
+import { ChannelMark, DepartmentBadge, EmptyState, Logo, StatusBadge, TownLogo, departmentIcons, shortDepartment } from "./ui";
 
 type Filter = "all" | InboxItem["status"] | Department;
 type Session = { staff: { name: string; email: string } | null; demo: boolean; openDemo: boolean; provider: boolean };
@@ -81,8 +81,8 @@ function Login({ session, connect, startError }: { session: Session | null; conn
     void login({ email: form.get("email"), password: form.get("password") });
   }
   return <main className="login-page">
+    <header className="login-brand"><TownLogo /></header>
     <div className="login-card">
-      <Logo compact />
       <h1>Sign in to One Inbox</h1>
       <p>Access the department review workspace.</p>
       <form onSubmit={submit}>
@@ -225,7 +225,8 @@ export function Workspace() {
       <header className="topbar">
         <div className="breadcrumb">
           <button className="icon-button menu-button" aria-label="Open navigation" onClick={() => setMenu(true)}><Menu size={20} /></button>
-          <span>Workspace</span><ChevronRight size={14} /><strong>{isDepartment(filter) ? shortDepartment[filter] : "Inbox"}</strong>
+          <span className="topbar-brand"><TownLogo /></span>
+          <div className="breadcrumb-path"><span>Workspace</span><ChevronRight size={14} /><strong>{isDepartment(filter) ? shortDepartment[filter] : "Inbox"}</strong></div>
         </div>
         {session.demo && <span className="demo-label"><i /> Demo workspace</span>}
       </header>
