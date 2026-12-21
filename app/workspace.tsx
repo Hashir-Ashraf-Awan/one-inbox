@@ -37,6 +37,11 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
 const json = (method: string, data: unknown): RequestInit =>
   ({ method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) });
 
+const previewTypes: Readonly<Record<string, string>> = {
+  jpg: "image/jpeg", png: "image/png", webp: "image/webp",
+  mp3: "audio/mpeg", ogg: "audio/ogg", wav: "audio/wav", webm: "audio/webm", m4a: "audio/mp4", flac: "audio/flac",
+};
+
 function age(date: string) {
   const minutes = Math.max(0, Math.floor((Date.now() - Date.parse(date)) / 60_000));
   if (minutes < 1) return "Just now";
@@ -280,7 +285,10 @@ export function Workspace() {
     {notice && <div className="toast" role="status"><CheckCircle2 size={17} />{notice}<button className="icon-button" aria-label="Dismiss notification" onClick={() => setNotice("")}><X size={15} /></button></div>}
     {modal && <Intake demo={session.demo} provider={session.provider} close={() => setModal(false)} submit={async (form, file) => {
       const item = await request<InboxItem>("inbox", { method: "POST", body: form });
-      if (file) assets.current.set(item.id, URL.createObjectURL(file));
+      if (file && item.attachment) {
+        const type = previewTypes[item.attachment.split(".").at(-1) ?? ""];
+        if (type) assets.current.set(item.id, URL.createObjectURL(new Blob([file], { type })));
+      }
       replace(item); setFilter("all"); setQuery(""); setSelected(item.id); setMobileReview(true); setModal(false);
       notify(item.status === "followup" ? "Draft ready for follow-up." : "Draft ready for review.");
       return item;
