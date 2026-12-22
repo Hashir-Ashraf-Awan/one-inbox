@@ -37,6 +37,8 @@ export const cases: Case[] = [
     expected: { marketing: { plot: "C-064", block: "C", customer: "Faraz Ali", phone: "0300-0000024", size: "5 marla" } } },
   { label: "Availability enquiry with no register match", source: "AoA sir block C plot 114 available ha\nFaraz Ali 0300-0000024", status: "review",
     expected: { marketing: { plot: "C-114", block: "C", customer: "Faraz Ali", phone: "0300-0000024", size: null } } },
+  { label: "Availability enquiry with the number before the plot label", source: "AoA brother block A 213 number plot available ha\n03000000024 Faraz Ali", status: "review",
+    expected: { marketing: { plot: "A-213", block: "A", customer: "Faraz Ali", phone: "03000000024", size: null } } },
   { label: "Availability enquiry with the block first and no leading zero", source: "C block ka plot 64 available hai?\nFaraz Ali 0300-0000024", status: "review",
     expected: { marketing: { plot: "C-064", block: "C", customer: "Faraz Ali", phone: "0300-0000024", size: "5 marla" } } },
   { label: "Availability enquiry in Urdu script", source: "السلام علیکم، بلاک سی پلاٹ نمبر ۱۱۴ دستیاب ہے؟\nفراز علی 0300-0000024", status: "review",

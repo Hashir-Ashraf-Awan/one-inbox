@@ -125,9 +125,11 @@ export function analyzeDemo(text: string): Suggestion {
     const block = blocks.at(-1) ?? null;
     const corrected = new Set(blocks).size > 1 && /\b(nahi|nahin|actually|sorry|correction)\b/i.test(text);
     const contactLine = availability && phone
-      ? text.split(/\r?\n/).find((line) => line.trimEnd().endsWith(phone))?.trim().slice(0, -phone.length).trim()
+      ? text.split(/\r?\n/).map((line) => line.trim())
+        .find((line) => line.startsWith(`${phone} `) || line.endsWith(` ${phone}`))
       : undefined;
-    const contactName = contactLine?.match(/^[\p{L}'’-]+(?:[ \t]+[\p{L}'’-]+){1,4}$/u)?.[0];
+    const contactName = phone && contactLine?.replace(phone, "").trim()
+      .match(/^[\p{L}'’-]+(?:[ \t]+[\p{L}'’-]+){1,4}$/u)?.[0];
     // One record per plot when an enquiry asks about several ("block C plot 114 aur 116 available hain?").
     const plots = availability && latestPlots.length > 1 ? latestPlots.slice(0, 6) : [common.plot];
     // Plots fix their own blocks, so only a plotless enquiry with two different blocks is ambiguous.

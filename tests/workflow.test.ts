@@ -81,6 +81,7 @@ test("plot references are read in common English, Roman Urdu and Urdu phrasings"
     ["C/114 available?", ["C-114"]],
     ["house no 114 block C ki light kharab hai", ["C-114"]],
     ["114 number plot C block mein", ["C-114"]],
+    ["block A 213 number plot available ha\n03000000024 Faraz Ali", ["A-213"]],
     ["Block: C\nPlot No: 114\nName: Ali", ["C-114"]],
     ["block C plot 114 aur 116 available hain?", ["C-114", "C-116"]],
     ["block C plot 114 and block D plot 302", ["C-114", "D-302"]],
@@ -165,27 +166,27 @@ test("a specific availability enquiry keeps the plot and skips the size follow-u
   const inbox = new Inbox(db, new Agent(lookups));
   context.mock.method(globalThis, "fetch", async () => Response.json({ candidates: [{ content: { role: "model", parts: [
     { text: JSON.stringify({
-      records: [{ department: "marketing", title: "Plot availability enquiry",
-        fields: { ...emptyFields(), customer: "Faraz Ali", phone: "03000000024", block: "C", details: "Enquiry regarding availability of plot C-114" } }],
-      questions: ["Could you please confirm the required plot size for C-114 if you have a specific preference?"],
+      records: [{ department: "marketing", title: "Plot availability enquiry A-213",
+        fields: { ...emptyFields(), customer: "Faraz Ali", phone: "03000000024", block: "A", details: "Enquiry regarding availability of plot A-213" } }],
+      questions: ["Could you please confirm the required plot size for A-213 if you have a specific preference?"],
     }) },
   ] } }] }));
 
   const draft = await inbox.ingest({
-    channel: "WhatsApp", sender: "", text: "AoA sir block C plot 114 available ha\nFaraz Ali 03000000024",
+    channel: "WhatsApp", sender: "", text: "AoA brother block A 213 number plot available ha\n03000000024 Faraz Ali",
   });
   const [record] = draft.records;
   assert.equal(draft.status, "review");
-  assert.equal(draft.title, "Plot availability enquiry · C-114");
-  assert.equal(record.fields.plot, "C-114");
+  assert.equal(draft.title, "Plot availability enquiry · A-213");
+  assert.equal(record.fields.plot, "A-213");
   assert.equal(record.fields.size, null);
   assert.equal(record.facts.plot, null);
   assert.deepEqual(draft.questions, []);
   assert.deepEqual(record.questions, []);
-  assert.equal(lookup.mock.calls[0]?.arguments[0].plot, "C-114");
+  assert.equal(lookup.mock.calls[0]?.arguments[0].plot, "A-213");
   assert.equal(db.stored.length, 0);
   const approved = await inbox.approve(draft.id, draft.revision, "staff@example.test", false, "");
-  assert.equal(approved.records[0].fields.plot, "C-114");
+  assert.equal(approved.records[0].fields.plot, "A-213");
 });
 
 function registerLookups(db: Database, register: Record<string, string>) {
