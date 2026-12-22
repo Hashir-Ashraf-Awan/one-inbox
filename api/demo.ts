@@ -55,6 +55,12 @@ function matchingAmount(text: string, label: string) {
 // "available" and its common misspellings, Roman Urdu (khali, dastiyab, milega) and Urdu script.
 const availabilityWords = /\b(?:avail|aval)\w*|\b(?:khaa?li|vacant|dastiy?aa?b|milega|milay\s*ga|mil\s+(?:sakta|skta|sakti|jaye|jae|jayega|jaega)|still\s+(?:there|open))\b|دستیاب|خالی|ملے\s*گا|مل\s*(?:سکتا|سکتی|جائے)/iu;
 export const isPlotAvailabilityEnquiry = (text: string) => availabilityWords.test(text) && findPlotNumbers(text).length > 0;
+export const findAvailabilityPlots = (text: string) => findPlotNumbers(
+  text.replace(/(\bno\.)\s*\r?\n/gi, "$1 ").split(/(?<=[?!;])\s+|\r?\n/)
+    .filter((line) => availabilityWords.test(line)).join("\n\n"),
+);
+
+const serviceWords = /\b(?:street\s*lights?|sewer(?:age)?|water supply|garbage|complaint|road damage|potholes?|gas\s+(?:supply|nahi|nahin|nhi|band|out|off|pressure)|(?:no|low)\s+gas)\b/i;
 
 export function analyzeDemo(text: string): Suggestion {
   const common = emptyFields();
@@ -96,10 +102,13 @@ export function analyzeDemo(text: string): Suggestion {
     });
   }
 
-  const hasService = /\b(street\s*lights?|sewer(?:age)?|water supply|garbage|complaint|road damage|potholes?)\b/i.test(text);
-  if (hasService) {
-    const details = text.match(/[^.!?\n]*(?:street\s*lights?|sewer(?:age)?|water supply|garbage|complaint|road damage|potholes?)[^.!?\n]*/i)?.[0]?.trim();
-    add("service", { details: details?.slice(0, 1400) || null });
+  const enquiryPlots = findAvailabilityPlots(text);
+  const serviceDetails = text.split(/[.!?\n]|\s+(?:aur|and)\s+/i).find((part) => serviceWords.test(part))?.trim();
+  if (serviceDetails) {
+    add("service", {
+      plot: enquiryPlots.length ? findPlotNumbers(serviceDetails)[0] ?? null : common.plot,
+      details: serviceDetails.slice(0, 1400),
+    });
   }
 
   if (isPromise) {
@@ -117,8 +126,8 @@ export function analyzeDemo(text: string): Suggestion {
     add("transfer", { details: /\b(possession|handover)\b/i.test(text) ? "Possession or handover request." : "File transfer request." });
   }
 
-  const availability = isPlotAvailabilityEnquiry(text);
-  if (!records.length && (availability || /\b(saw your ad|budget|chahiye|looking for|interested|enquir(?:y|e)|inquir(?:y|e)|please call)\b/i.test(text))) {
+  const availability = enquiryPlots.length > 0 || !records.length && isPlotAvailabilityEnquiry(text);
+  if (availability || !records.length && /\b(saw your ad|budget|chahiye|looking for|interested|enquir(?:y|e)|inquir(?:y|e)|please call)\b/i.test(text)) {
     const range = text.match(new RegExp(`(?:budget|between)\\s*[: ]*${currency}${money}\\s*(?:se|to|and|[-–])\\s*${currency}${money}`, "i"));
     const blocks = findBlockLetters(text);
     const budget = matchingAmount(text, "budget\\s*(?:around|about|is|of)?");
@@ -128,13 +137,14 @@ export function analyzeDemo(text: string): Suggestion {
       ? text.split(/\r?\n/).map((line) => line.trim())
         .find((line) => line.startsWith(`${phone} `) || line.endsWith(` ${phone}`))
       : undefined;
-    const contactName = phone && contactLine?.replace(phone, "").trim()
+    const contactName = phone && contactLine?.replace(phone, "").split(/\s+(?:aur|and)\s+/i, 1)[0].trim()
       .match(/^[\p{L}'’-]+(?:[ \t]+[\p{L}'’-]+){1,4}$/u)?.[0];
     // One record per plot when an enquiry asks about several ("block C plot 114 aur 116 available hain?").
-    const plots = availability && latestPlots.length > 1 ? latestPlots.slice(0, 6) : [common.plot];
+    const plots = availability && enquiryPlots.length && records.length ? enquiryPlots
+      : availability && latestPlots.length ? latestPlots : [common.plot];
     // Plots fix their own blocks, so only a plotless enquiry with two different blocks is ambiguous.
     const conflicting = new Set(blocks).size > 1 && !corrected && plots.some((plot) => !plot);
-    for (const plot of plots) {
+    for (const plot of plots.slice(0, 6 - records.length)) {
       add("marketing", {
         plot,
         customer: common.customer ?? contactName ?? null,

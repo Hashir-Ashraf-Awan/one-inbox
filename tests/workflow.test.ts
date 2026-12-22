@@ -82,6 +82,7 @@ test("plot references are read in common English, Roman Urdu and Urdu phrasings"
     ["house no 114 block C ki light kharab hai", ["C-114"]],
     ["114 number plot C block mein", ["C-114"]],
     ["block A 213 number plot available ha\n03000000024 Faraz Ali", ["A-213"]],
+    ["217 block A number plot available ha\n03000000024 Faraz Ali aur yr gas nhi arhi kal se", ["A-217"]],
     ["Block: C\nPlot No: 114\nName: Ali", ["C-114"]],
     ["block C plot 114 aur 116 available hain?", ["C-114", "C-116"]],
     ["block C plot 114 and block D plot 302", ["C-114", "D-302"]],
@@ -97,6 +98,7 @@ test("plot references are read in common English, Roman Urdu and Urdu phrasings"
   assert.equal(canonicalPlotNumber("C/114"), "C-114");
   assert.equal(canonicalPlotNumber("C block 114"), "C-114");
   assert.equal(canonicalPlotNumber("block C ka plot 114"), "C-114");
+  assert.equal(canonicalPlotNumber("217 Block A No. plot"), "A-217");
   assert.equal(canonicalPlotNumber("ahmed C-114"), null);
   assert.ok(samePlot("C-60", "C-060") && samePlot("60-c", "C-060") && !samePlot("C-60", "C-600"));
 });
@@ -187,6 +189,32 @@ test("a specific availability enquiry keeps the plot and skips the size follow-u
   assert.equal(db.stored.length, 0);
   const approved = await inbox.approve(draft.id, draft.revision, "staff@example.test", false, "");
   assert.equal(approved.records[0].fields.plot, "A-213");
+});
+
+test("an enquiry keeps its explicit plot while a separate complaint gets one location question", async (context) => {
+  useTestKey(context, "gemini-test-key");
+  const db = new TestDatabase();
+  context.after(() => db.onApplicationShutdown());
+  const lookups = new TestLookups(db);
+  context.mock.method(lookups, "facts", async () => emptyFacts());
+  const agent = new Agent(lookups);
+  context.mock.method(globalThis, "fetch", async () => Response.json({ candidates: [{ content: { role: "model", parts: [
+    { text: JSON.stringify({
+      records: [
+        { department: "marketing", title: "Plot availability enquiry", fields: { ...emptyFields(), phone: "03000000024" } },
+        { department: "service", title: "Gas supply complaint", fields: { ...emptyFields(), details: "Gas has been off since yesterday." } },
+      ],
+      questions: ["Could you please confirm the plot number for the gas supply complaint?"],
+    }) },
+  ] } }] }));
+  const draft = await agent.process(
+    "AoA brother 217 block A number plot available ha\n03000000024 Faraz Ali aur yr gas nhi arhi kal se", "WhatsApp", false,
+  );
+  assert.equal(draft.status, "followup");
+  assert.equal(draft.records[0].fields.plot, "A-217");
+  assert.equal(draft.records[1].fields.plot, null);
+  assert.deepEqual(draft.records[0].questions, []);
+  assert.deepEqual([...draft.questions, ...draft.records[1].questions], ["What is the plot number for the service complaint?"]);
 });
 
 function registerLookups(db: Database, register: Record<string, string>) {

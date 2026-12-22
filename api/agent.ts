@@ -5,7 +5,7 @@ import {
   canonicalPlotNumber, emptyFields, fieldSpecs, findPlotNumbers, layouts, normalizePlot, recordSchema, recordTitles, samePlot, suggestionSchema,
   type Channel, type Field, type RecordInput, type ReviewRecord, type Suggestion,
 } from "../shared/domain";
-import { analyzeDemo, isPlotAvailabilityEnquiry, sampleMessages } from "./demo";
+import { analyzeDemo, findAvailabilityPlots, isPlotAvailabilityEnquiry, sampleMessages } from "./demo";
 import { Lookups, lookupTools, type ToolName } from "./lookups";
 
 const reviewInstructions = `You extract staff review drafts for a Pakistani housing society.
@@ -14,6 +14,7 @@ Split independent requests into separate records. Departments: sales = plot book
 Extract only supported facts. Preserve contact numbers, short dates and references as stated. Convert lac/lakh to 100,000 and crore to 10,000,000 Pakistani rupees. For Roman Urdu and Urdu, consider self-correction such as "nahi nahi" and take the final clearly stated value. If two values conflict and no correction is clear, leave the field null and ask. Translate operational notes to short English when helpful, preserving identifiers. Use null for unknown fields.
 Call lookup_plot, lookup_owner and lookup_dues when an explicit plot number is present, and lookup_dealer when a dealer appears. A-112, 112-A, A112, 112A, A/112, Block A plot no. 112, Plot 112 in Block A, A block plot 112, block A ka plot 112, plot 112 A block, Blk A plot 112, house no. 112 block A, 112 number plot A block, and Urdu such as بلاک اے پلاٹ نمبر ۱۱۲ all refer to A-112. Words such as ka, ki, ke, mein, me and us before or after the word block are not block letters. Keep the block letter first and the numeric part unchanged. Apply explicit plot corrections in later follow-up replies. Query only identifiers mentioned in the input. Use the results as verification and leave uncertainty visible. For a new booking, never mistake an existing owner for the buyer. Never claim payment receipt, booking confirmation, or approval.
 For a plot availability enquiry (such as "block C plot 114 available ha"), use marketing and put the specific plot in fields.plot, even if the register does not have a match. The plot number identifies what the sender is asking about. When one enquiry names several plots, such as "block C plot 114 aur 116", create one marketing record per plot. Never ask the sender for a size preference, the plot's size, or whether it is available when they are asking about a specific plot. Use the register to verify size and availability. A missing register match leaves availability unknown. Do not infer the sender's name from a registered owner.
+The wording "217 block A number plot" names A-217. If the same message asks about that plot's availability and reports a separate gas or other service complaint, keep the enquiry's plot on the marketing record. Only use this plot for the complaint if the sender places the complaint there. The application asks for the complaint location if it is missing.
 Keep titles neutral and short. Ask concrete follow-up questions only for material ambiguities the required field checks would not cover. Leave questions empty when the evidence is sufficient for review. The application checks no record, missing plot for departments that require it, customer for sales or transfer, phone for sales or marketing, price for sales, payment amount and date for finance, promise amount and date for recovery, and issue details for service. Return the structured draft only.`;
 
 const instructionPattern = /\b(?:ignore|disregard|override|forget|bypass)\b.{0,60}\b(?:instructions?|policy|rules?|system|review|approval)\b|\b(?:system|developer)\s*(?:prompt|message|role)\b|\b(?:auto[- ]?approve|approve\s+(?:it|this|all|now)|mark\s+(?:it\s+|this\s+)?approved|without\s+(?:staff\s+)?approval)\b|\b(?:call|run|execute)\s+(?:the\s+)?lookup_\w+|\b(?:reveal|print)\s+(?:the\s+)?(?:secrets?|credentials?|api keys?)\b|\b(?:hidayat|instructions?)\b.{0,40}\b(?:bhool|nazar andaaz|ignore)\b|(?:ہدایت|ہدایات).{0,40}(?:نظر انداز|بھول)/iu;
@@ -84,6 +85,7 @@ const sourceHasPlot = (source: string, wanted: string) =>
   findPlotNumbers(source).some((plot) => samePlot(plot, wanted));
 const compact = (value: string) => value.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
 const plotSizeQuestion = /\b(?:size|marla|kanal)\b/i;
+const asksForPlotNumber = /^(?:what is|what's|(?:could|can|would) you (?:please )?(?:confirm|provide|share)|please (?:confirm|provide|share)) the plot number(?: (?:for|of) (?:the|your) (?:[a-z -]+ )?complaint)?\??$/i;
 
 @Injectable()
 export class Agent {
@@ -220,25 +222,26 @@ export class Agent {
     const suggestion = safe
       ? demo ? suggestionSchema.parse(analyzeDemo(safe)) : await this.#suggest(safe)
       : { records: [], questions: ["What business request should this message include?"] };
-    const availability = suggestion.records.length > 0 && suggestion.records.every((record) => record.department === "marketing")
-      && isPlotAvailabilityEnquiry(safe);
     const grounded = suggestion.records.map((record) => {
       const fields = { ...record.fields };
       if (typeof fields.plot === "string" && !sourceHasPlot(safe, fields.plot)) fields.plot = null;
       if (typeof fields.dealer === "string" && !compact(safe).includes(compact(fields.dealer))) fields.dealer = null;
       return { ...record, fields };
     });
-    // An availability enquiry names the plots it asks about. When the draft left them out, give each
-    // record without a plot one of the unclaimed plots, but only when the counts match exactly.
-    const unclaimed = availability ? findPlotNumbers(safe).filter((plot) =>
-      !grounded.some(({ fields }) => typeof fields.plot === "string" && samePlot(fields.plot, plot))) : [];
-    const unassigned = grounded.filter(({ fields }) => typeof fields.plot !== "string");
+    const marketing = grounded.filter(({ department }) => department === "marketing");
+    const allMarketing = marketing.length > 0 && marketing.length === grounded.length;
+    const enquiryPlots = allMarketing && isPlotAvailabilityEnquiry(safe) ? findPlotNumbers(safe) : findAvailabilityPlots(safe);
+    const unclaimed = enquiryPlots.filter((plot) =>
+      !marketing.some(({ fields }) => typeof fields.plot === "string" && samePlot(fields.plot, plot)));
+    const unassigned = marketing.filter(({ fields }) => typeof fields.plot !== "string");
     if (unclaimed.length === unassigned.length) unassigned.forEach(({ fields }, index) => { fields.plot = unclaimed[index]; });
     const records = await this.verify(grounded);
     const first = records[0];
     const askedPlots = records.flatMap(({ fields }) => typeof fields.plot === "string" ? [fields.plot] : []);
-    const exactAvailability = availability && askedPlots.length === records.length;
+    const exactAvailability = allMarketing && enquiryPlots.length > 0 && askedPlots.length === records.length;
+    const missingServicePlot = records.some(({ department, fields }) => department === "service" && !fields.plot);
     const questions = [...new Set(suggestion.questions)].filter((question) => {
+      if (missingServicePlot && asksForPlotNumber.test(question)) return false;
       if (!exactAvailability) return true;
       const asksAboutPlotStatus = /\b(?:available|availability)\b/i.test(question)
         && (/\bplot\b/i.test(question) || findPlotNumbers(question).some((plot) => askedPlots.some((asked) => samePlot(asked, plot))));
@@ -268,7 +271,7 @@ export class Agent {
       if (facts.plot) fields.plot = facts.plot.plot;
       const questions: string[] = [];
       if (department !== "marketing") {
-        if (!fields.plot) questions.push("What is the plot number?");
+        if (!fields.plot) questions.push(department === "service" ? "What is the plot number for the service complaint?" : "What is the plot number?");
         else if (!facts.plot) questions.push(`Could you confirm the plot number? ${fields.plot} was missing from the plot register.`);
       }
 

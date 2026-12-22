@@ -273,8 +273,15 @@ function scanPlots(source: string) {
       pair(index, [index], trailing(isWord(index + 2, plotWords) ? index + 2 : index + 3) ?? leading(index));
     }
   }
-  // Numbers right after a block: "block C 114", "C block no. 114".
+  // Numbers beside a block: "block C 114", "C block no. 114", "217 block A number plot".
   for (const ref of blocks) {
+    const number = ref.from - 1;
+    const marker = ref.to + 1;
+    const label = marker + (isMark(marker + 1, ".") ? 2 : 1);
+    if (bare(number, false) && !t(ref.from)?.paragraph && isWord(marker, numberWords) && isWord(label, plotWords)) {
+      pair(number, [number], ref);
+      continue;
+    }
     let value = ref.to + 1;
     if (isWord(value, numberWords)) value++;
     for (let step = 0; step < 2 && isMark(value, "#:.,"); step++) value++;
