@@ -21,6 +21,20 @@ npm run dev
 
 The NestJS API initializes the PostgreSQL tables at startup and seeds plot, owner, dealer and dues registers in demo mode. The browser calls it through Next.js on the same origin. The included `render.yaml` provisions the Docker web service and PostgreSQL on Render with a generated reviewer password.
 
+## Deploy on Railway Free
+
+Create an empty project on [Railway Free](https://docs.railway.com/pricing/free-plan) and give Railway's GitHub integration access to the private `one-inbox` repository. Use Railway's current CLI to apply the [project configuration](.railway/railway.ts).
+
+```sh
+npm ci --prefix .railway
+railway login
+railway link
+railway config plan
+railway config apply
+```
+
+Link the empty project you created and review the plan before applying. It adds the Docker app and a PostgreSQL service. Open the `one-inbox` service's **Variables** tab, add `GEMINI_API_KEY` for live processing, and find the generated `STAFF_PASSWORD` for `staff@oneinbox.local`. Under **Settings → Networking**, generate a public domain for port 3000. Check `/api/health` and sign in before sharing the URL.
+
 ## Intake and approval
 
 - The NestJS agent calls read-only plot, owner, dealer and dues tools. It checks draft fields against PostgreSQL and validates the output with Zod. The agent receives inbound content as untrusted evidence. Its lookup inputs are restricted to identifiers present in the message, and it has no write or approval tool.

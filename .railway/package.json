@@ -1,0 +1,8 @@
+{
+  "name": "one-inbox-railway",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "railway": "3.22.0"
+  }
+}
